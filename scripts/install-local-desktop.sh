@@ -2,11 +2,12 @@
 # Install the built Linux AppImage into ~/.local for the app launcher.
 set -euo pipefail
 
-APPIMAGE="/home/anthony/dev/tcode/release/T3-Code-0.0.33-x86_64.AppImage"
-INSTALL_DIR="/home/anthony/.local/opt/t3code"
-BIN_DIR="/home/anthony/.local/bin"
-APPS_DIR="/home/anthony/.local/share/applications"
-ICONS_DIR="/home/anthony/.local/share/icons/hicolor"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APPIMAGE="${APPIMAGE:-${REPO_ROOT}/release/T3-Code-0.0.33-x86_64.AppImage}"
+INSTALL_DIR="$HOME/.local/opt/t3code"
+BIN_DIR="$HOME/.local/bin"
+APPS_DIR="$HOME/.local/share/applications"
+ICONS_DIR="$HOME/.local/share/icons/hicolor"
 EXTRACT_DIR="/tmp/t3code-appimage-extract"
 
 if [[ ! -f "$APPIMAGE" ]]; then
@@ -21,21 +22,20 @@ cd "$EXTRACT_DIR"
 "$APPIMAGE" --appimage-extract >/dev/null
 
 rm -rf "$INSTALL_DIR"
-mkdir -p "/home/anthony/.local/opt"
+mkdir -p "$HOME/.local/opt"
 mv "$EXTRACT_DIR/squashfs-root" "$INSTALL_DIR"
 # chrome-sandbox needs setuid when available; ignore if filesystem rejects it
 chmod 4755 "$INSTALL_DIR/chrome-sandbox" 2>/dev/null || true
 
 mkdir -p "$BIN_DIR" "$APPS_DIR"
-# The default UA Control Center URL in shared code is the local hub (loopback).
-# This machine's authoritative hub is on the Mac over Tailscale, and a GUI launch
-# inherits no interactive-shell env, so bake the override into the wrapper.
+# GUI launches inherit no interactive-shell env, so bake the configured Control
+# Center URL (defaulting to loopback) into the launcher wrapper.
 # Override at install time:  T3CODE_UA_CONTROL_CENTER_URL=http://host:port/ui  ./scripts/install-local-desktop.sh
-UA_CONTROL_CENTER_URL="${T3CODE_UA_CONTROL_CENTER_URL:-http://100.111.5.64:8765/ui}"
+UA_CONTROL_CENTER_URL="${T3CODE_UA_CONTROL_CENTER_URL:-http://127.0.0.1:8765/ui}"
 cat > "$BIN_DIR/t3code" <<EOF
 #!/bin/sh
 export T3CODE_UA_CONTROL_CENTER_URL="\${T3CODE_UA_CONTROL_CENTER_URL:-${UA_CONTROL_CENTER_URL}}"
-exec /home/anthony/.local/opt/t3code/AppRun "\$@"
+exec "${INSTALL_DIR}/AppRun" "\$@"
 EOF
 chmod +x "$BIN_DIR/t3code"
 ln -sfn t3code "$BIN_DIR/t3-code-desktop"
